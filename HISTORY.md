@@ -1,5 +1,13 @@
 ## Release History
 
+**0.5.3 (2026-12-01)**
+
+- Added `Document.normalize_hyperlinks()` and `HyperlinkNormalizationReport` to
+  apply conservative hyperlink field conversion and adjacent link-run merging
+  in place on a loaded `Document` without package serialization round trips.
+- Reused existing external hyperlink relationships and normalized related story
+  parts (such as headers and footers) alongside the main document body.
+
 **0.5.2 (2026-11-23)**
 
 - Fixed `normalize(..., hyperlink_fields=True)` skipping Word `HYPERLINK` fields
