@@ -10,7 +10,12 @@ from lxml import etree
 from docx.inspection import Finding, inspect
 from docx.inspection.reader import CT_NS, REL_NS, STORIES, relationship_kind
 from docx.inspection.source import PackageSource
-from docx.transforms.hyperlinks import HyperlinkNormalizer, Selector, relationship_partname
+from docx.transforms.hyperlinks import (
+    HyperlinkNormalizer,
+    Selector,
+    XmlRelationships,
+    relationship_partname,
+)
 from docx.transforms.package import finish, parse_xml, snapshot, unchanged, xml_bytes
 from docx.transforms.result import Change, TransformationResult
 
@@ -58,7 +63,9 @@ def normalize(
                     nsmap={None: REL_NS},
                 )
             )
-            normalizer = HyperlinkNormalizer(name, rels, select_hyperlink, changes, skipped)
+            normalizer = HyperlinkNormalizer(
+                name, XmlRelationships(rels), select_hyperlink, changes, skipped
+            )
             previous_count = len(changes)
             if hyperlink_fields:
                 normalizer.convert_fields(root)

@@ -4,6 +4,7 @@ from docx.transforms.normalize import normalize
 from docx.transforms.repair import repair
 from docx.transforms.result import (
     Change,
+    HyperlinkNormalizationReport,
     HyperlinkTarget,
     TransformationReport,
     TransformationResult,
@@ -11,6 +12,7 @@ from docx.transforms.result import (
 
 __all__ = [
     "Change",
+    "HyperlinkNormalizationReport",
     "HyperlinkTarget",
     "TransformationReport",
     "TransformationResult",

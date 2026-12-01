@@ -16,6 +16,7 @@ from docx.sanitize import SanitizationReport, sanitize_document
 from docx.section import Section, Sections
 from docx.shared import ElementProxy, Emu, Inches, Length
 from docx.text.run import Run
+from docx.transforms.inplace import normalize_document_hyperlinks
 
 if TYPE_CHECKING:
     import docx.types as t
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
     from docx.styles.style import ParagraphStyle, _TableStyle
     from docx.table import Table
     from docx.text.paragraph import Paragraph
+    from docx.transforms.hyperlinks import Selector
+    from docx.transforms.result import HyperlinkNormalizationReport
 
 
 class Document(ElementProxy):
@@ -221,6 +224,27 @@ class Document(ElementProxy):
     def part(self) -> DocumentPart:
         """The |DocumentPart| object of this document."""
         return self._part
+
+    def normalize_hyperlinks(
+        self,
+        *,
+        hyperlink_fields: bool = False,
+        hyperlink_runs: bool = False,
+        select_hyperlink: Selector | None = None,
+    ) -> HyperlinkNormalizationReport:
+        """Normalize hyperlinks directly in this loaded document.
+
+        Applies the same conservative conversions as :func:`docx.normalize`, without
+        package serialization or validation. Every option defaults to |False|. Unlike
+        `normalize()`, this edit is in place and not transactional: an exception raised
+        by `select_hyperlink` can leave earlier edits applied.
+        """
+        return normalize_document_hyperlinks(
+            self,
+            hyperlink_fields=hyperlink_fields,
+            hyperlink_runs=hyperlink_runs,
+            select_hyperlink=select_hyperlink,
+        )
 
     def save(self, path_or_stream: str | IO[bytes]):
         """Save this document to `path_or_stream`.

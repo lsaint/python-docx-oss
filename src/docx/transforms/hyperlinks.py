@@ -11,6 +11,8 @@ from lxml.etree import _Element as etree_Element  # pyright: ignore[reportPrivat
 
 from docx.inspection import Finding
 from docx.inspection.reader import OFFICE_REL_BASES, REL_NS
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.opc.rel import Relationships
 from docx.transforms.result import Change, HyperlinkTarget
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -122,11 +124,67 @@ def relationship_partname(source: str) -> str:
     return posixpath.join(directory, "_rels", filename + ".rels")
 
 
+class XmlRelationships:
+    """Hyperlink relationships backed by a ``.rels`` XML tree (package-level transforms)."""
+
+    def __init__(self, element: etree_Element):
+        self.element = element
+
+    def hyperlink_address(self, rel_id: str) -> tuple[bool, str | None]:
+        rel = next((rel for rel in self.element if rel.get("Id") == rel_id), None)
+        if rel is None or rel.get("Type") != OFFICE_REL_BASES[0] + "hyperlink":
+            return False, None
+        return True, rel.get("Target")
+
+    def hyperlink_id(self, address: str) -> tuple[str, bool]:
+        used: set[str] = set()
+        for rel in self.element:
+            rel_id = rel.get("Id", "")
+            used.add(rel_id)
+            if (
+                rel.get("Type") == OFFICE_REL_BASES[0] + "hyperlink"
+                and rel.get("Target") == address
+                and rel.get("TargetMode") == "External"
+            ):
+                return rel_id, False
+        index = 1
+        while f"rId{index}" in used:
+            index += 1
+        rel_id = f"rId{index}"
+        etree.SubElement(
+            self.element,
+            f"{{{REL_NS}}}Relationship",
+            Id=rel_id,
+            Type=OFFICE_REL_BASES[0] + "hyperlink",
+            Target=address,
+            TargetMode="External",
+        )
+        return rel_id, True
+
+
+class PartRelationships:
+    """Hyperlink relationships of a loaded part (in-place document transforms)."""
+
+    def __init__(self, rels: Relationships):
+        self.rels = rels
+
+    def hyperlink_address(self, rel_id: str) -> tuple[bool, str | None]:
+        rel = self.rels.get(rel_id)
+        if rel is None or rel.reltype != RT.HYPERLINK:
+            return False, None
+        return True, rel.target_ref
+
+    def hyperlink_id(self, address: str) -> tuple[str, bool]:
+        known = set(self.rels)
+        rel_id = self.rels.get_or_add_ext_rel(RT.HYPERLINK, address)
+        return rel_id, rel_id not in known
+
+
 class HyperlinkNormalizer:
     def __init__(
         self,
         partname: str,
-        relationships: etree_Element,
+        relationships: XmlRelationships | PartRelationships,
         selector: Selector | None,
         changes: list[Change],
         skipped: list[Finding],
@@ -147,37 +205,17 @@ class HyperlinkNormalizer:
         )
 
     def _relationship_id(self, address: str) -> str:
-        used: set[str] = set()
-        for rel in self.relationships:
-            rel_id = rel.get("Id", "")
-            used.add(rel_id)
-            if (
-                rel.get("Type") == OFFICE_REL_BASES[0] + "hyperlink"
-                and rel.get("Target") == address
-                and rel.get("TargetMode") == "External"
-            ):
-                return rel_id
-        index = 1
-        while f"rId{index}" in used:
-            index += 1
-        rel_id = f"rId{index}"
-        etree.SubElement(
-            self.relationships,
-            f"{{{REL_NS}}}Relationship",
-            Id=rel_id,
-            Type=OFFICE_REL_BASES[0] + "hyperlink",
-            Target=address,
-            TargetMode="External",
-        )
-        self.relationships_changed = True
-        self.changes.append(
-            Change(
-                "added_hyperlink_relationship",
-                relationship_partname(self.partname),
-                relationship_id=rel_id,
-                target=address,
+        rel_id, created = self.relationships.hyperlink_id(address)
+        if created:
+            self.relationships_changed = True
+            self.changes.append(
+                Change(
+                    "added_hyperlink_relationship",
+                    relationship_partname(self.partname),
+                    relationship_id=rel_id,
+                    target=address,
+                )
             )
-        )
         return rel_id
 
     def _link(self, instruction: _Instruction) -> etree_Element:
@@ -362,11 +400,10 @@ class HyperlinkNormalizer:
             address = None
             rel_id = link.get(f"{{{R}}}id")
             if rel_id is not None:
-                rel = next((rel for rel in self.relationships if rel.get("Id") == rel_id), None)
-                if rel is None or rel.get("Type") != OFFICE_REL_BASES[0] + "hyperlink":
+                found, address = self.relationships.hyperlink_address(rel_id)
+                if not found:
                     self._skip("Hyperlink relationship is missing or has an unexpected type")
                     continue
-                address = rel.get("Target")
             if not self._selected(address, link.get(w("anchor"))):
                 self._skip("Excluded by hyperlink selector")
                 continue

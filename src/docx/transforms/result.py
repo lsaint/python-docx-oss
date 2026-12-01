@@ -34,6 +34,18 @@ class TransformationReport:
 
 
 @dataclass(frozen=True)
+class HyperlinkNormalizationReport:
+    """Changes and skipped items from ``Document.normalize_hyperlinks()``."""
+
+    changes: tuple[Change, ...] = ()
+    skipped: tuple[Finding, ...] = ()
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.changes)
+
+
+@dataclass(frozen=True)
 class TransformationResult:
     content: bytes
     report: TransformationReport
