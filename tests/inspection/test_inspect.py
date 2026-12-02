@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import pytest
 
 from docx import inspect
-from docx.inspection import ScanEvent
+from docx.inspection import ScanEvent, hyperlink_normalization_probe
 
 from .helpers import members, package, relationships, story
 
@@ -380,3 +380,120 @@ class DescribeRealWordInspection:
         assert not report.findings
         assert path.read_bytes() == before
         assert any(part.reachable for part in report.inventory.parts)
+
+    def it_filters_events_when_predicate_declares_tags(self):
+        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        content = package(
+            members(
+                "<w:p><w:r><w:t>ignored paragraph text</w:t></w:r></w:p>"
+                '<w:p><w:fldSimple w:instr="HYPERLINK &quot;https://example.test&quot;">'
+                "<w:r><w:t>Example</w:t></w:r></w:fldSimple></w:p>"
+            )
+        )
+
+        seen_tags: list[str] = []
+
+        class _TaggedPredicate:
+            tags = {f"{{{w_ns}}}fldSimple"}
+
+            def __call__(self, event: ScanEvent) -> bool:
+                seen_tags.append(event.tag)
+                return event.kind == "start" and "HYPERLINK" in event.attributes.get(
+                    f"{{{w_ns}}}instr", ""
+                )
+
+        report = inspect(content, predicate=_TaggedPredicate(), stop_on_match=True)
+
+        assert report.matched is True
+        assert seen_tags == [f"{{{w_ns}}}fldSimple"]
+
+
+class DescribeHyperlinkNormalizationProbe:
+    def it_skips_plain_documents_and_single_run_hyperlinks(self):
+        content = package(
+            members(
+                "<w:p><w:r><w:t>Plain text mentioning hyperlink word</w:t></w:r></w:p>"
+                '<w:p><w:hyperlink r:id="rId1"><w:r><w:t>Single</w:t></w:r></w:hyperlink></w:p>'
+            )
+        )
+
+        report = inspect(content, predicate=hyperlink_normalization_probe(), stop_on_match=True)
+
+        assert report.matched is False
+        assert report.scan_complete is True
+        assert not report.findings
+
+    def it_matches_fld_simple_and_split_field_hyperlinks(self):
+        simple = package(
+            members(
+                '<w:p><w:fldSimple w:instr=" HYPERLINK &quot;https://example.test&quot;">'
+                "<w:r><w:t>Link</w:t></w:r></w:fldSimple></w:p>"
+            )
+        )
+        complex_field = package(
+            members(
+                "<w:p>"
+                '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                "<w:r><w:instrText>HYP</w:instrText></w:r>"
+                '<w:r><w:instrText>ERLINK "https://example.test"</w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                "<w:r><w:t>Link</w:t></w:r>"
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                "</w:p>"
+            )
+        )
+
+        assert inspect(
+            simple, predicate=hyperlink_normalization_probe(), stop_on_match=True
+        ).matched
+        assert inspect(
+            complex_field, predicate=hyperlink_normalization_probe(), stop_on_match=True
+        ).matched
+
+    def it_ignores_non_hyperlink_fields(self):
+        content = package(
+            members(
+                '<w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>'
+                '<w:p><w:fldSimple w:instr="HYPERLINKX"><w:r><w:t>X</w:t></w:r></w:fldSimple></w:p>'
+            )
+        )
+
+        report = inspect(content, predicate=hyperlink_normalization_probe(), stop_on_match=True)
+
+        assert report.matched is False
+        assert report.scan_complete is True
+
+    def it_matches_multi_run_hyperlinks(self):
+        content = package(
+            members(
+                '<w:p><w:hyperlink r:id="rId1">'
+                "<w:r><w:t>Part 1 </w:t></w:r>"
+                "<w:r><w:t>Part 2</w:t></w:r>"
+                "</w:hyperlink></w:p>"
+            )
+        )
+
+        report = inspect(content, predicate=hyperlink_normalization_probe(), stop_on_match=True)
+
+        assert report.matched is True
+
+    def it_falls_back_safely_for_utf16_xml_and_reports_malformed_xml(self):
+        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        utf16_xml = (
+            f'<?xml version="1.0" encoding="UTF-16"?>'
+            f'<w:document xmlns:w="{w_ns}"><w:body>'
+            f'<w:p><w:fldSimple w:instr="HYPERLINK &quot;https://example.test&quot;">'
+            f"<w:r><w:t>Link</w:t></w:r></w:fldSimple></w:p>"
+            f"</w:body></w:document>"
+        ).encode("utf-16")
+        utf16_pkg = package({**members(""), "word/document.xml": utf16_xml})
+        assert inspect(
+            utf16_pkg, predicate=hyperlink_normalization_probe(), stop_on_match=True
+        ).matched
+
+        malformed = package({**members(""), "word/document.xml": b"<w:document><broken"})
+        malformed_report = inspect(
+            malformed, predicate=hyperlink_normalization_probe(), stop_on_match=True
+        )
+        assert malformed_report.scan_complete is False
+        assert malformed_report.has_finding("unparseable_xml_part")

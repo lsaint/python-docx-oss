@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
+_EMPTY_ATTRS: Mapping[str, str] = MappingProxyType({})
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, slots=True)
 class ScanEvent:
     """A read-only XML event; text may arrive in multiple chunks."""
 
     partname: str
     kind: Literal["start", "end", "text"]
     tag: str
-    attributes: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    attributes: Mapping[str, str] = _EMPTY_ATTRS
     text: str = ""
 
 
@@ -40,6 +42,8 @@ class XmlFacts:
         self.stop = stop
         self.matched = False
         self.stack: list[str] = []
+        tags = getattr(predicate, "tags", None) if predicate is not None else None
+        self._tags = frozenset(tags) if tags is not None else None
 
     def _emit(self, event: ScanEvent) -> None:
         if self.predicate is None:
@@ -54,18 +58,53 @@ class XmlFacts:
                 raise StopScan()
 
     def start(self, tag: str, attrs: Mapping[str, str]) -> None:
-        if self.predicate is not None:
-            self.stack.append(tag)
-            self._emit(ScanEvent(self.partname, "start", tag, MappingProxyType(dict(attrs))))
+        predicate = self.predicate
+        if predicate is None:
+            return
+        self.stack.append(tag)
+        if self._tags is not None and tag not in self._tags:
+            return
+        event_attrs = MappingProxyType(dict(attrs)) if attrs else _EMPTY_ATTRS
+        try:
+            matched = predicate(ScanEvent(self.partname, "start", tag, event_attrs))
+        except Exception as exc:
+            raise PredicateError(exc) from exc
+        if matched:
+            self.matched = True
+            if self.stop:
+                raise StopScan()
 
     def end(self, tag: str) -> None:
-        if self.predicate is not None:
-            self._emit(ScanEvent(self.partname, "end", tag))
-            self.stack.pop()
+        predicate = self.predicate
+        if predicate is None:
+            return
+        self.stack.pop()
+        if self._tags is not None and tag not in self._tags:
+            return
+        try:
+            matched = predicate(ScanEvent(self.partname, "end", tag))
+        except Exception as exc:
+            raise PredicateError(exc) from exc
+        if matched:
+            self.matched = True
+            if self.stop:
+                raise StopScan()
 
     def data(self, text: str) -> None:
-        if self.predicate is not None and self.stack:
-            self._emit(ScanEvent(self.partname, "text", self.stack[-1], text=text))
+        predicate = self.predicate
+        if predicate is None or not self.stack:
+            return
+        tag = self.stack[-1]
+        if self._tags is not None and tag not in self._tags:
+            return
+        try:
+            matched = predicate(ScanEvent(self.partname, "text", tag, text=text))
+        except Exception as exc:
+            raise PredicateError(exc) from exc
+        if matched:
+            self.matched = True
+            if self.stop:
+                raise StopScan()
 
     def start_ns(self, prefix: str | None, uri: str) -> None:
         pass

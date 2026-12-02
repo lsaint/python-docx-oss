@@ -7,6 +7,7 @@ from docx.inspection.fingerprint import (
     fingerprint,
     serialize_xml,
 )
+from docx.inspection.probes import hyperlink_normalization_probe
 from docx.inspection.reader import inspect
 from docx.inspection.result import (
     Finding,
@@ -26,6 +27,7 @@ __all__ = [
     "PartInventory",
     "RelationshipInventory",
     "fingerprint",
+    "hyperlink_normalization_probe",
     "serialize_xml",
     "inspect",
 ]

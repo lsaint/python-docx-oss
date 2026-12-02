@@ -60,12 +60,35 @@ def resolve_target(source: str, target: str) -> str:
     return posixpath.normpath(posixpath.join(directory, path))
 
 
+_FASTPATH_MAX_BYTES = 8 * 1024 * 1024
+
+
+def _is_non_ascii_compatible(data: bytes) -> bool:
+    return data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data[:64]
+
+
 def scan_xml(package: ZipFile, member: ZipInfo, target: XmlFacts) -> bool:
+    needles: tuple[bytes, ...] | None = getattr(target.predicate, "_byte_needles", None)
+    if needles and member.file_size <= _FASTPATH_MAX_BYTES:
+        data = package.read(member)
+        if not data.strip(b" \t\r\n"):
+            raise EmptyXmlError("XML part is empty or contains only whitespace")
+        if not _is_non_ascii_compatible(data) and not any(needle in data for needle in needles):
+            # Well-formedness check in C with zero Python callbacks when no target tag appears.
+            parser = etree.XMLParser(resolve_entities=False, no_network=True)
+            parser.feed(data)
+            parser.close()
+            return False
+        parser = etree.XMLParser(target=target, resolve_entities=False, no_network=True)
+        parser.feed(data)
+        return parser.close()
+
     parser = etree.XMLParser(target=target, resolve_entities=False, no_network=True)
     nonblank = False
     with package.open(member) as stream:
         while chunk := stream.read(64 * 1024):
-            nonblank |= bool(chunk.strip(b" \t\r\n"))
+            if not nonblank:
+                nonblank = bool(chunk.strip(b" \t\r\n"))
             parser.feed(chunk)
     if not nonblank:
         raise EmptyXmlError("XML part is empty or contains only whitespace")
