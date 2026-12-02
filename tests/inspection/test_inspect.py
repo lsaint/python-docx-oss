@@ -497,3 +497,10 @@ class DescribeHyperlinkNormalizationProbe:
         )
         assert malformed_report.scan_complete is False
         assert malformed_report.has_finding("unparseable_xml_part")
+
+    def it_rejects_dtd_on_the_fast_path_too(self):
+        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        xml = f'<!DOCTYPE x><w:document xmlns:w="{w_ns}"><w:body/></w:document>'.encode()
+        content = package({**members(""), "word/document.xml": xml})
+        report = inspect(content, predicate=hyperlink_normalization_probe())
+        assert report.has_finding("unparseable_xml_part")

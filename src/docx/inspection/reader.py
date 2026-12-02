@@ -77,7 +77,9 @@ def scan_xml(package: ZipFile, member: ZipInfo, target: XmlFacts) -> bool:
             # Well-formedness check in C with zero Python callbacks when no target tag appears.
             parser = etree.XMLParser(resolve_entities=False, no_network=True)
             parser.feed(data)
-            parser.close()
+            root = parser.close()
+            if root.getroottree().docinfo.doctype:
+                target.doctype(None, None, None)
             return False
         parser = etree.XMLParser(target=target, resolve_entities=False, no_network=True)
         parser.feed(data)
