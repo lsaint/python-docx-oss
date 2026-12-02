@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Type
 
 from docx.api import Document
 from docx.inspection import FingerprintItem, FingerprintPolicy, fingerprint, inspect, serialize_xml
-from docx.transforms import normalize, repair
+from docx.transforms import RepairPolicy, normalize, repair
 
 if TYPE_CHECKING:
     from docx.opc.part import Part
@@ -22,6 +22,7 @@ __all__ = [
     "Document",
     "FingerprintItem",
     "FingerprintPolicy",
+    "RepairPolicy",
     "fingerprint",
     "inspect",
     "normalize",

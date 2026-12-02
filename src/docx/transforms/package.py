@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import shutil
+from collections.abc import Set as AbstractSet
 from copy import copy
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -32,19 +33,25 @@ def xml_bytes(element: etree_Element) -> bytes:
     return etree.tostring(element, encoding="UTF-8", xml_declaration=True)
 
 
-def rewrite(original: bytes, replacements: dict[str, bytes]) -> bytes:
-    if not replacements:
+def rewrite(
+    original: bytes,
+    replacements: dict[str, bytes],
+    removals: AbstractSet[str] = frozenset(),
+) -> bytes:
+    if not replacements and not removals:
         return original
     output = io.BytesIO()
     with ZipFile(io.BytesIO(original)) as source, ZipFile(output, "w") as destination:
         destination.comment = source.comment
         for member in source.infolist():
+            if member.filename in removals:
+                continue
             if member.filename in replacements:
                 destination.writestr(copy(member), replacements[member.filename])
             else:
                 with source.open(member) as reader, destination.open(copy(member), "w") as writer:
                     shutil.copyfileobj(reader, writer, length=64 * 1024)
-        existing = set(source.namelist())
+        existing = set(source.namelist()) - set(removals)
         for name in sorted(replacements.keys() - existing):
             destination.writestr(name, replacements[name], compress_type=ZIP_DEFLATED)
     return output.getvalue()
@@ -68,9 +75,11 @@ def finish(
     replacements: dict[str, bytes],
     changes: list[Change],
     skipped: list[Finding],
+    *,
+    removals: AbstractSet[str] = frozenset(),
 ) -> TransformationResult:
     try:
-        candidate = rewrite(original, replacements)
+        candidate = rewrite(original, replacements, removals=removals)
     except PACKAGE_ERRORS as exc:
         return unchanged(
             original,

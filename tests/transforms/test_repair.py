@@ -8,12 +8,13 @@ from zipfile import ZipFile
 
 import pytest
 
-from docx import Document, inspect, repair
+from docx import Document, RepairPolicy, inspect, repair
 from tests.inspection.helpers import package
 
 from .helpers import custom_xml_package, document_parts, unzip
 
 
+@pytest.mark.filterwarnings("ignore:empty_custom_xml is deprecated:DeprecationWarning")
 class DescribeCustomXmlRepair:
     @pytest.mark.parametrize("empty", [b"", b" \t\n\r", b" " * 100000])
     def it_repairs_empty_data_without_changing_relationships_or_other_members(self, empty: bytes):
@@ -158,3 +159,101 @@ class DescribeCustomXmlRepair:
         assert not result.report.changed
         assert result.content is content
         assert result.report.errors[0].code == "package_write_failed"
+
+
+class DescribeRepairPolicy:
+    def it_supports_fill_empty_via_policy_and_deprecates_legacy_flag(self):
+        content = custom_xml_package()
+
+        with pytest.warns(DeprecationWarning, match="RepairPolicy"):
+            legacy = repair(content, empty_custom_xml=True)
+
+        modern = repair(content, policy=RepairPolicy(custom_xml="fill_empty"))
+        assert modern.report.succeeded
+        assert modern.report.changed
+        assert modern.content == legacy.content
+
+        with pytest.raises(ValueError, match="not both"):
+            repair(content, policy=RepairPolicy(), empty_custom_xml=True)
+
+    def it_removes_broken_custom_xml_and_exclusive_properties_preserving_healthy_ones(self):
+        doc = Document()
+        doc.add_paragraph("Keep this content")
+        healthy = doc.part.add_custom_xml_part(
+            '<payload xmlns="urn:example:healthy">ok</payload>',
+            file_name="healthy-data",
+        )
+        broken = doc.part.add_custom_xml_part(
+            '<payload xmlns="urn:example:broken">bad</payload>',
+            file_name="broken-data",
+        )
+        parts = unzip(doc.to_bytes())
+        broken_name = str(broken.partname).lstrip("/")
+        healthy_name = str(healthy.partname).lstrip("/")
+        parts[broken_name] = b""
+        parts["customXml/broken-props.xml"] = b""
+        parts["customXml/_rels/broken-data.xml.rels"] = (
+            b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            b'<Relationship Id="props" Type="http://schemas.openxmlformats.org/officeDocument/'
+            b'2006/relationships/customXmlProps" Target="broken-props.xml"/></Relationships>'
+        )
+        content = package(parts)
+
+        result = repair(content, policy=RepairPolicy(custom_xml="remove_broken"))
+
+        assert result.report.succeeded
+        assert result.report.changed
+        assert not result.report.after.findings
+        after = unzip(result.content)
+        assert broken_name not in after
+        assert "customXml/broken-props.xml" not in after
+        assert "customXml/_rels/broken-data.xml.rels" not in after
+        assert after[healthy_name] == parts[healthy_name]
+        assert Document(result.content).paragraphs[0].text == "Keep this content"
+
+    def it_removes_empty_custom_xml_props_while_keeping_valid_data_part(self):
+        content = custom_xml_package(
+            b'<payload xmlns="urn:example:payload">valid</payload>',
+            property_content=b"",
+        )
+
+        result = repair(content, policy=RepairPolicy(custom_xml="remove_broken"))
+
+        assert result.report.succeeded
+        assert result.report.changed
+        assert not result.report.after.findings
+        after = unzip(result.content)
+        assert "customXml/repair-data.xml" in after
+        assert "customXml/repair-props.xml" not in after
+        assert b"repair-props.xml" not in after["customXml/_rels/repair-data.xml.rels"]
+
+    def it_removes_orphan_malformed_custom_xml_and_dangling_custom_xml_rels(self):
+        parts = unzip(custom_xml_package(b'<payload xmlns="urn:example:payload">valid</payload>'))
+        parts["customXml/orphan.xml"] = b"<broken>"
+        parts["word/_rels/document.xml.rels"] = parts["word/_rels/document.xml.rels"].replace(
+            b"</Relationships>",
+            b'<Relationship Id="rMissing" '
+            b'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" '
+            b'Target="../customXml/missing.xml"/></Relationships>',
+        )
+        content = package(parts)
+
+        result = repair(content, policy=RepairPolicy(custom_xml="remove_broken"))
+
+        assert result.report.succeeded
+        assert result.report.changed
+        assert not result.report.after.findings
+        after = unzip(result.content)
+        assert "customXml/orphan.xml" not in after
+        assert b"missing.xml" not in after["word/_rels/document.xml.rels"]
+
+    def it_rolls_back_when_non_custom_xml_part_is_damaged(self):
+        parts = unzip(custom_xml_package())
+        parts["word/document.xml"] = b""
+        content = package(parts)
+
+        result = repair(content, policy=RepairPolicy(custom_xml="remove_broken"))
+
+        assert not result.report.succeeded
+        assert not result.report.changed
+        assert result.content is content
