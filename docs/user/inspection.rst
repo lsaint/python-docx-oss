@@ -34,6 +34,11 @@ and inventory. The predicate runs on immutable ``ScanEvent`` objects with
 start events, and ``text`` on text events. Text may be delivered in multiple
 chunks. A stateful callable may track element nesting and split text.
 
+``hyperlink_normalization_probe()`` returns a stateful predicate. Use each
+instance for a single ``inspect()`` call only; call the factory again for every
+inspection, because a reused instance may carry state over and report false
+matches.
+
 The default scans the full query scope even after a match; ``stop_on_match=True``
 stops at the first match and sets ``scan_complete=False``. Findings report only
 scanned content; neither an early match nor a query with no findings proves the

@@ -148,5 +148,9 @@ class _HyperlinkNormalizationProbe:
 
 
 def hyperlink_normalization_probe() -> Predicate:
-    """Return a probe that matches documents targeted by Document.normalize_hyperlinks()."""
+    """Return a probe that matches documents targeted by Document.normalize_hyperlinks().
+
+    The probe is stateful: use each instance for a single ``inspect()`` call only.
+    Reusing an instance may carry state over and produce false matches.
+    """
     return _HyperlinkNormalizationProbe()
