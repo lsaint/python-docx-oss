@@ -176,6 +176,15 @@ class DescribeRepairPolicy:
         with pytest.raises(ValueError, match="not both"):
             repair(content, policy=RepairPolicy(), empty_custom_xml=True)
 
+    def it_rejects_unknown_custom_xml_modes(self):
+        with pytest.raises(ValueError, match="Unsupported custom_xml"):
+            RepairPolicy(custom_xml="typo")  # type: ignore[arg-type]
+
+        policy = RepairPolicy()
+        object.__setattr__(policy, "custom_xml", "typo")
+        with pytest.raises(ValueError, match="Unsupported custom_xml"):
+            repair(custom_xml_package(), policy=policy)
+
     def it_removes_broken_custom_xml_and_exclusive_properties_preserving_healthy_ones(self):
         doc = Document()
         doc.add_paragraph("Keep this content")

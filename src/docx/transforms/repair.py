@@ -27,6 +27,7 @@ from docx.transforms.result import Change, TransformationResult
 _CUSTOM_XML_REL_KINDS = frozenset(("customXml", "customXmlProps"))
 _PART_CONTENT_ERRORS = frozenset(("empty_xml_part", "unparseable_xml_part", "unreadable_part"))
 _RELS_ERRORS = frozenset(("empty_xml_part", "unparseable_xml_part", "invalid_relationships"))
+_CUSTOM_XML_MODES = frozenset(("off", "fill_empty", "remove_broken"))
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,10 @@ class RepairPolicy:
     """Explicit opt-in rules for pre-open package repair."""
 
     custom_xml: Literal["off", "fill_empty", "remove_broken"] = "off"
+
+    def __post_init__(self) -> None:
+        if self.custom_xml not in _CUSTOM_XML_MODES:
+            raise ValueError(f"Unsupported custom_xml repair mode: {self.custom_xml!r}")
 
 
 def _rels_path_for(partname: str) -> str:
@@ -245,4 +250,6 @@ def repair(
         return unchanged(original, before)
     if policy.custom_xml == "fill_empty":
         return _fill_empty_custom_xml(original, before)
-    return _remove_broken_custom_xml(original, before)
+    if policy.custom_xml == "remove_broken":
+        return _remove_broken_custom_xml(original, before)
+    raise ValueError(f"Unsupported custom_xml repair mode: {policy.custom_xml!r}")
