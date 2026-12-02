@@ -39,9 +39,9 @@ package inspection, configurable fingerprints, repair, or low-level package and 
 | [Low-level OPC parts and relationships](docs/user/api-concepts.rst) | `document.part.package`, `part.rels` |
 | [In-memory read, export, and independent copies](docs/user/documents.rst) | `Document(bytes)`, `to_bytes()`, `copy()` |
 | [Document sanitization](docs/user/sanitization.rst) | `document.sanitize()` |
-| [Read-only package inspection and streaming feature scanning](docs/user/inspection.rst) | `inspect()`, `ScanEvent` |
+| [Read-only package inspection and streaming feature scanning](docs/user/inspection.rst) | `inspect()`, `hyperlink_normalization_probe()`, `ScanEvent` |
 | [Configurable package-content fingerprints](docs/user/inspection.rst#content-fingerprints) | `fingerprint()`, `FingerprintPolicy`, `serialize_xml` |
-| [Explicit empty Custom XML repair and hyperlink normalization](docs/user/transformations.rst) | `repair()`, `normalize()` |
+| [Explicit Custom XML repair and hyperlink normalization](docs/user/transformations.rst) | `repair()`, `RepairPolicy`, `normalize()` |
 | **Major fixes and compatibility** | |
 | [Strict Open XML compatibility](HISTORY.md#release-history) | Open Strict documents through `Document()` with transparent package normalization |
 | [Table width and logical layout compatibility](HISTORY.md#release-history) | Read measurement and percentage widths, logical indentation, and `start` / `end` alignment |

@@ -8,9 +8,9 @@ is disabled by default. They accept the same path, bytes, and binary stream
 inputs as :ref:`package_inspection`, and return a ``TransformationResult`` with
 ``content`` bytes and an immutable ``report``::
 
-    from docx import normalize, repair
+    from docx import RepairPolicy, normalize, repair
 
-    repaired = repair(source_bytes, empty_custom_xml=True)
+    repaired = repair(source_bytes, policy=RepairPolicy(custom_xml="fill_empty"))
     if repaired.report.succeeded:
         normalized = normalize(
             repaired.content,
@@ -55,11 +55,11 @@ This validates package relationships and library readability, not full OOXML
 schema conformance or Microsoft Word rendering. Operations currently target the
 Transitional Word namespace supported by ``Document()``.
 
-Empty Custom XML repair
+Custom XML repair
 --------------------------------------------
 
-``repair(source, empty_custom_xml=True)`` replaces empty Custom XML data with
-``<root/>``. Eligibility requires both:
+``repair(source, policy=RepairPolicy(custom_xml="fill_empty"))`` replaces empty
+Custom XML data with ``<root/>``. Eligibility requires both:
 
 * all incoming internal relationships to the part are ``customXml``; and
 * the Content-Type is generic ``application/xml`` or ``text/xml``.
@@ -69,11 +69,21 @@ business tags, or lost data cannot be reconstructed: the replacement is a neutra
 well-formed placeholder. The report records ``filled_empty_custom_xml`` for each
 part. Relationships, Custom XML properties, and other package members are retained.
 
-The API does not fill empty main documents, headers, Custom XML properties, or
-unidentified orphan XML. Malformed nonempty XML and other inspection findings
-cause the whole repair to fail, preserving the original bytes. Run normalization
-separately after a successful repair. Repeating repair on its output is a byte
-identical no-op.
+``fill_empty`` does not fill empty main documents, headers, Custom XML properties,
+or unidentified orphan XML. Malformed nonempty XML and other inspection findings
+cause the whole repair to fail, preserving the original bytes.
+
+``repair(source, policy=RepairPolicy(custom_xml="remove_broken"))`` removes
+damaged ``customXml`` parts (empty or malformed data parts, ``customXmlProps``
+parts, orphan ``customXml/*.xml`` parts, broken ``customXml/_rels/*.rels``
+members, and dangling relationships targeting ``customXml``) along with their
+referencing ``Relationship`` and ``Override`` entries. Healthy ``customXml``
+parts and unrelated package members are preserved; any damage outside the
+``customXml`` scope rolls back the whole operation.
+
+The legacy ``empty_custom_xml=True`` keyword argument is deprecated and maps to
+``RepairPolicy(custom_xml="fill_empty")``. Run normalization separately after a
+successful repair. Repeating repair on its output is a byte-identical no-op.
 
 Hyperlink normalization
 --------------------------------------------
