@@ -1,5 +1,15 @@
 ## Release History
 
+**0.5.4 (2026-12-03)**
+
+- Added `RepairPolicy(custom_xml="remove_broken")` to remove malformed or
+  empty Custom XML parts during `repair(...)`, validating `custom_xml` mode
+  values explicitly.
+- Added `hyperlink_normalization_probe()` to detect hyperlink normalization
+  candidates without loading the full `Document`, and optimized `XmlFacts`
+  dispatch during package inspection.
+- Rejected DTD declarations on the inspection fast path.
+
 **0.5.3 (2026-12-01)**
 
 - Added `Document.normalize_hyperlinks()` and `HyperlinkNormalizationReport` to
