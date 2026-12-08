@@ -22,7 +22,8 @@ Packaging Convention (OPC) workflows.
 
 Use it when an application needs more than basic paragraphs and tables: custom document
 metadata, application-owned XML, vector images, floating pictures, East Asian fonts,
-package inspection, configurable fingerprints, repair, or low-level package and relationship access.
+text and table extraction, package inspection, configurable
+fingerprints, repair, or low-level package and relationship access.
 
 [Documentation](https://python-docx-oss.readthedocs.io/en/latest/) · [API Reference](docs/index.rst#api-documentation) · [Release History](HISTORY.md)
 
@@ -39,6 +40,7 @@ package inspection, configurable fingerprints, repair, or low-level package and 
 | [Low-level OPC parts and relationships](docs/user/api-concepts.rst) | `document.part.package`, `part.rels` |
 | [In-memory read, export, and independent copies](docs/user/documents.rst) | `Document(bytes)`, `to_bytes()`, `copy()` |
 | [Document sanitization](docs/user/sanitization.rst) | `document.sanitize()` |
+| [Text and table extraction](docs/user/extraction.rst) | `document.extract_content()`, `RevisionView`, `TextFormat` |
 | [Read-only package inspection and streaming feature scanning](docs/user/inspection.rst) | `inspect()`, `hyperlink_normalization_probe()`, `ScanEvent` |
 | [Configurable package-content fingerprints](docs/user/inspection.rst#content-fingerprints) | `fingerprint()`, `FingerprintPolicy`, `serialize_xml` |
 | [Explicit Custom XML repair and hyperlink normalization](docs/user/transformations.rst) | `repair()`, `RepairPolicy`, `normalize()` |
@@ -79,6 +81,7 @@ public.part.add_custom_xml_part('<report xmlns="urn:example:reports" id="Q4"/>')
 public.add_paragraph().add_run("中文内容").font.eastAsia = "Microsoft YaHei"
 
 public.sanitize(personal_metadata=True, comments=True)  # Remove private info.
+text = public.extract_content().to_text()  # Enhanced full-text read.
 content = public.to_bytes()  # Export without temporary files.
 digest = fingerprint(content)  # Compute a normalized package-content fingerprint.
 ```
