@@ -147,5 +147,4 @@ __all__ = [
     "TableContent",
     "DocumentContent",
     "TextFormat",
-    "Finding",
 ]

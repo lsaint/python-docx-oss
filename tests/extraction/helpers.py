@@ -10,6 +10,7 @@ from tests.inspection.helpers import members, package
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
 _REV_ATTRS = 'w:id="90" w:author="tester" w:date="2024-01-01T00:00:00Z"'
 INS_MARK = f"<w:ins {_REV_ATTRS}/>"

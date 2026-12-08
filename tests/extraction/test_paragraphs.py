@@ -5,7 +5,7 @@ from __future__ import annotations
 from docx import RevisionView
 from docx.extraction import ParagraphContent
 
-from .helpers import MC, ins, open_body, para, run
+from .helpers import M, MC, ins, open_body, para, run
 
 
 class DescribeParagraphText:
@@ -66,6 +66,39 @@ class DescribeParagraphText:
         doc = open_body(body)
         assert doc.extract_content().to_text() == "kept\nplain"
         assert doc.extract_content(view=RevisionView.ORIGINAL).to_text() == "plain"
+
+
+class DescribeMathAndRuby:
+    def it_reports_inline_math_content(self):
+        math = "<m:oMath><m:r><m:t>1+1</m:t></m:r></m:oMath>"
+        body = para(run("x="), math)
+        content = open_body(body, extra_ns=f' xmlns:m="{M}"').extract_content()
+        assert content.to_text() == "x="
+        assert [f.code for f in content.findings] == ["skipped_content"]
+
+    def it_reports_block_level_math(self):
+        math = "<m:oMathPara><m:oMath><m:r><m:t>2</m:t></m:r></m:oMath></m:oMathPara>"
+        body = para(run("a")) + math
+        content = open_body(body, extra_ns=f' xmlns:m="{M}"').extract_content()
+        assert content.to_text() == "a"
+        assert [f.code for f in content.findings] == ["skipped_content"]
+
+    def it_does_not_report_empty_math(self):
+        math = "<m:oMath><m:r><m:t></m:t></m:r></m:oMath>"
+        content = open_body(para(math), extra_ns=f' xmlns:m="{M}"').extract_content()
+        assert content.findings == ()
+
+    def it_reads_ruby_base_text_without_the_annotation(self):
+        ruby = (
+            "<w:ruby><w:rubyPr/><w:rt>"
+            + run("kan")
+            + "</w:rt><w:rubyBase>"
+            + run("漢")
+            + "</w:rubyBase></w:ruby>"
+        )
+        content = open_body(para(ruby)).extract_content()
+        assert content.to_text() == "漢"
+        assert content.findings == ()
 
 
 class DescribeSkippedContent:

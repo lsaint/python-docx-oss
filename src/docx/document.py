@@ -12,7 +12,8 @@ from docx.api import Document as open_document
 from docx.blkcntnr import BlockItemContainer
 from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_BREAK
-from docx.extraction import DocumentContent, RevisionView, extract_document_content
+from docx.extraction import DocumentContent, RevisionView
+from docx.extraction._walker import extract_document_content
 from docx.sanitize import SanitizationReport, sanitize_document
 from docx.section import Section, Sections
 from docx.shared import ElementProxy, Emu, Inches, Length

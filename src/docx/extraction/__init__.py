@@ -5,7 +5,6 @@ structured result is a frozen snapshot that can be serialized with
 :meth:`DocumentContent.to_text`.
 """
 
-from docx.extraction._walker import extract_document_content
 from docx.extraction.content import (
     CellContent,
     DocumentContent,
@@ -24,5 +23,4 @@ __all__ = [
     "RowContent",
     "TableContent",
     "TextFormat",
-    "extract_document_content",
 ]

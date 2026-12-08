@@ -136,6 +136,22 @@ class DescribeParagraphMarkMerge:
         assert [f.code for f in content.findings] == ["unsupported_revision_structure"]
 
 
+class DescribeCombinedMarks:
+    @pytest.mark.parametrize("view", [RevisionView.CURRENT, RevisionView.ORIGINAL])
+    def it_merges_when_the_mark_is_both_inserted_and_deleted(self, view: RevisionView):
+        body = para(pmark(INS_MARK + DEL_MARK), run("one")) + para(run("two"))
+        content = open_body(body).extract_content(view=view)
+        assert content.blocks == (ParagraphContent("onetwo"),)
+        assert content.findings == ()
+
+    @pytest.mark.parametrize("view", [RevisionView.CURRENT, RevisionView.ORIGINAL])
+    def it_filters_rows_marked_both_inserted_and_deleted(self, view: RevisionView):
+        rows = tr(tc(para(run("plain")))) + tr(tc(para(run("row"))), mark=INS_MARK + DEL_MARK)
+        content = open_body(tbl(rows, cols=1)).extract_content(view=view)
+        assert content.to_text() == "plain"
+        assert content.findings == ()
+
+
 class DescribeRowAndCellRevisions:
     def it_filters_inserted_and_deleted_rows_by_view(self):
         rows = (

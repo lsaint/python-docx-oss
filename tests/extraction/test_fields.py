@@ -42,6 +42,26 @@ class DescribeFields:
         )
         assert open_body(para(outer)).extract_content().to_text() == "2!"
 
+    def it_suppresses_inner_field_results_inside_an_outer_code_region(self):
+        inner = complex_field(" MERGEFIELD x ", run("INNER"))
+        outer = (
+            fld_char("begin")
+            + instr(" IF ")
+            + inner
+            + instr(' = 1 "y" ')
+            + fld_char("separate")
+            + run("RESULT")
+            + fld_char("end")
+        )
+        body = para(run("A"), outer, run("B"))
+        assert open_body(body).extract_content().to_text() == "ARESULTB"
+
+    def it_ignores_fld_char_without_type_and_reports(self):
+        body = para(run("A"), "<w:r><w:fldChar/></w:r>", run("B"))
+        content = open_body(body).extract_content()
+        assert content.to_text() == "AB"
+        assert [f.code for f in content.findings] == ["unbalanced_field"]
+
     def it_runs_the_state_machine_across_paragraphs(self):
         body = (
             para(fld_char("begin"), instr(" TOC "))

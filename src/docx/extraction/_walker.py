@@ -56,6 +56,10 @@ _W_TBLGRID = qn("w:tblGrid")
 _W_GRIDCOL = qn("w:gridCol")
 _W_TXBXCONTENT = qn("w:txbxContent")
 _MC_ALTERNATECONTENT = qn("mc:AlternateContent")
+_W_RUBY = qn("w:ruby")
+_W_RUBYBASE = qn("w:rubyBase")
+_M_T = qn("m:t")
+_MATH_TAGS = frozenset((qn("m:oMath"), qn("m:oMathPara")))
 
 # -- run inner-content elements with a registered __str__() translation --
 _CHAR_TAGS = frozenset(qn(tag) for tag in ("w:tab", "w:ptab", "w:cr", "w:br", "w:noBreakHyphen"))
@@ -113,14 +117,6 @@ _RUN_SILENT_TAGS = frozenset(
 )
 
 
-class _Field:
-    """One open complex field; code region until its separator is seen."""
-
-    def __init__(self) -> None:
-        self.in_result = False
-        self.instr: list[str] = []
-
-
 @dataclass
 class _Chain:
     """One vertical-merge chain tracked over raw rows (including filtered ones)."""
@@ -154,9 +150,8 @@ class _Walker:
         self._view = view
         self._partname = partname
         self._findings: list[Finding] = []
-        self._fields: list[_Field] = []
-        # -- completed field instructions, kept for the future revision API --
-        self.field_instructions: list[str] = []
+        # -- one in-result flag per open complex field, innermost last --
+        self._fields: list[bool] = []
 
     @property
     def findings(self) -> tuple[Finding, ...]:
@@ -218,6 +213,8 @@ class _Walker:
                     self._finding("skipped_content", "w:altChunk content is not extracted")
             elif tag in _GRAPHICS_TAGS:
                 self._check_graphics(child, alive)
+            elif tag in _MATH_TAGS:
+                self._check_math(child, alive)
             elif alive and _has_text(child):
                 self._finding(
                     "skipped_content", f"unrecognized element <{tag}> with text is not extracted"
@@ -246,11 +243,12 @@ class _Walker:
                 content = child.find(_W_SDTCNTNT)
                 if content is not None:
                     self._walk_inline(content, alive, parts)
+            elif tag == _W_RUBY:
+                # -- base text is content; the phonetic annotation (w:rt) is not --
+                base = child.find(_W_RUBYBASE)
+                if base is not None:
+                    self._walk_inline(base, alive, parts)
             elif tag in _INLINE_CONTAINERS:
-                if tag == _W_FLDSIMPLE:
-                    instr = child.get(qn("w:instr"))
-                    if instr:
-                        self.field_instructions.append(instr)
                 self._walk_inline(child, alive, parts)
             elif tag in rev.CONTENT_REVISION_TAGS:
                 self._walk_inline(child, alive and self._revision_survives(child), parts)
@@ -261,6 +259,8 @@ class _Walker:
                     self._finding("skipped_content", "w:altChunk content is not extracted")
             elif tag in _NON_BLOCK_TAGS or tag == _W_PPR:
                 continue
+            elif tag in _MATH_TAGS:
+                self._check_math(child, alive)
             elif alive and _has_text(child):
                 self._finding(
                     "skipped_content", f"unrecognized element <{tag}> with text is not extracted"
@@ -272,8 +272,7 @@ class _Walker:
             if tag == _W_FLDCHAR:
                 self._field_char(child)
             elif tag in (_W_INSTRTEXT, _W_DELINSTRTEXT):
-                if self._fields and not self._fields[-1].in_result:
-                    self._fields[-1].instr.append(child.text or "")
+                continue
             elif tag in (_W_T, _W_DELTEXT):
                 if self._emits(alive):
                     parts.append(child.text or "")
@@ -294,25 +293,25 @@ class _Walker:
     # -- fields ---------------------------------------------------------------
 
     def _emits(self, alive: bool) -> bool:
-        return alive and (not self._fields or self._fields[-1].in_result)
+        # -- text emits only when every open field is in its result region --
+        return alive and all(self._fields)
 
     def _field_char(self, e: etree_Element) -> None:
-        kind = e.get(_W_TYPE) or "begin"
+        kind = e.get(_W_TYPE)
         if kind == "begin":
-            self._fields.append(_Field())
+            self._fields.append(False)
         elif kind == "separate":
             if not self._fields:
                 self._finding("unbalanced_field", "field separate without matching begin")
-            elif not self._fields[-1].in_result:
-                self._fields[-1].in_result = True
-                self.field_instructions.append("".join(self._fields[-1].instr))
+            else:
+                self._fields[-1] = True
         elif kind == "end":
             if not self._fields:
                 self._finding("unbalanced_field", "field end without matching begin")
             else:
-                field = self._fields.pop()
-                if not field.in_result:
-                    self.field_instructions.append("".join(field.instr))
+                self._fields.pop()
+        else:
+            self._finding("unbalanced_field", "fldChar without a valid fldCharType is ignored")
 
     # -- tables ---------------------------------------------------------------
 
@@ -380,7 +379,7 @@ class _Walker:
             if raw.alive:
                 rows.append(RowContent(tuple(out_cells), raw.grid_before, raw.grid_after))
                 row_widths.append(
-                    raw.grid_before + sum(rc.span for rc in raw.cells) + raw.grid_after
+                    raw.grid_before + sum(rc.span for rc in raw.cells if rc.alive) + raw.grid_after
                 )
 
         grid_elm = tbl.find(_W_TBLGRID)
@@ -388,10 +387,11 @@ class _Walker:
         max_width = max(row_widths, default=0)
         if grid_cols is None or max_width > grid_cols:
             column_count = max_width
-            self._finding(
-                "table_grid_mismatch",
-                "table rows do not agree with w:tblGrid; column count taken from rows",
-            )
+            if alive:
+                self._finding(
+                    "table_grid_mismatch",
+                    "table rows do not agree with w:tblGrid; column count taken from rows",
+                )
         else:
             column_count = grid_cols
         return TableContent(tuple(rows), column_count)
@@ -426,7 +426,10 @@ class _Walker:
                     "cell-level revision (cellIns/cellDel/cellMerge) is not interpreted",
                 )
             cells.append(_RawCell(offset, span, vmerge, blocks, cell_alive))
-            offset += span
+            # -- dead wrapped cells consume no grid columns in a surviving row;
+            # -- filtered rows keep their raw layout for chain continuity --
+            if cell_alive or not alive:
+                offset += span
         return _RawRow(alive, row.grid_before, row.grid_after, cells)
 
     def _iter_cells(self, parent: etree_Element, alive: bool) -> list[tuple[etree_Element, bool]]:
@@ -456,10 +459,10 @@ class _Walker:
         return self._survives(rev.content_effect(e))
 
     def _mark_survives(self, p: etree_Element) -> bool:
-        return self._survives(rev.paragraph_mark_effect(p))
+        return all(self._survives(effect) for effect in rev.paragraph_mark_effects(p))
 
     def _row_survives(self, tr: etree_Element) -> bool:
-        return self._survives(rev.row_effect(tr))
+        return all(self._survives(effect) for effect in rev.row_effects(tr))
 
     # -- skipped content --------------------------------------------------------
 
@@ -473,6 +476,12 @@ class _Walker:
             texts = (t for tx in e.iter(_W_TXBXCONTENT) for t in tx.iter(_W_T, _W_DELTEXT))
         if any((t.text or "").strip() for t in texts):
             self._finding("skipped_content", "text box content is not extracted")
+
+    def _check_math(self, e: etree_Element, alive: bool) -> None:
+        if not alive:
+            return
+        if any((t.text or "").strip() for t in e.iter(_M_T, _W_T, _W_DELTEXT)):
+            self._finding("skipped_content", "math content is not extracted")
 
     def _finding(self, code: str, message: str) -> None:
         self._findings.append(Finding(code=code, partname=self._partname, message=message))
@@ -490,7 +499,7 @@ def extract_document_content(
     document: CT_Document, partname: str, view: RevisionView
 ) -> DocumentContent:
     """Extract the main document story under `view`; never modifies the document."""
-    walker = _Walker(view, partname)
+    walker = _Walker(view, partname.lstrip("/"))
     blocks = walker.walk_blocks(document.body, alive=True)
     walker.finish()
     return DocumentContent(tuple(blocks), view, walker.findings)

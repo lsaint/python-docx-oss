@@ -34,7 +34,7 @@ class DescribeSnapshot:
         assert content.view is RevisionView.ORIGINAL
         finding_doc = open_body(para(run("a"), '<w:r><w:fldChar w:fldCharType="end"/></w:r>'))
         finding = finding_doc.extract_content().findings[0]
-        assert finding.partname == "/word/document.xml"
+        assert finding.partname == "word/document.xml"
 
     def it_freezes_value_objects(self):
         content = open_body(para(run("a"))).extract_content()

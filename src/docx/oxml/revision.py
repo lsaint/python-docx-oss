@@ -79,36 +79,32 @@ def content_effect(element: etree_Element) -> RevisionEffect | None:
     return None
 
 
-def paragraph_mark_effect(p: etree_Element) -> RevisionEffect | None:
-    """Return the revision effect on the paragraph mark of `p`, else |None|.
+def paragraph_mark_effects(p: etree_Element) -> frozenset[RevisionEffect]:
+    """Return all revision effects on the paragraph mark of `p`.
 
-    The mark lives in ``w:pPr/w:rPr``; a deleted mark merges the paragraph with
-    the following one when the deletion is applied, an inserted mark does so
-    when the insertion is rejected.
+    The mark lives in ``w:pPr/w:rPr`` and may carry several marks at once
+    (e.g. inserted by one author, then deleted by another). The mark survives
+    a view only when every effect survives it, the same rule as nested
+    content wrappers.
     """
     pPr = p.find(qn("w:pPr"))
     if pPr is None:
-        return None
+        return frozenset()
     rPr = pPr.find(qn("w:rPr"))
     if rPr is None:
-        return None
-    for child in rPr:
-        effect = content_effect(child)
-        if effect is not None:
-            return effect
-    return None
+        return frozenset()
+    return frozenset(effect for child in rPr if (effect := content_effect(child)) is not None)
 
 
-def row_effect(tr: etree_Element) -> RevisionEffect | None:
-    """Return the revision effect on row `tr` (``w:trPr/w:ins|w:del``), else |None|."""
+def row_effects(tr: etree_Element) -> frozenset[RevisionEffect]:
+    """Return all revision effects on row `tr` (``w:trPr/w:ins|w:del``).
+
+    The row survives a view only when every effect survives it.
+    """
     trPr = tr.find(qn("w:trPr"))
     if trPr is None:
-        return None
-    for child in trPr:
-        effect = content_effect(child)
-        if effect is not None:
-            return effect
-    return None
+        return frozenset()
+    return frozenset(effect for child in trPr if (effect := content_effect(child)) is not None)
 
 
 def has_cell_revision(tcPr: etree_Element) -> bool:

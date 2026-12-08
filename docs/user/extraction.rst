@@ -81,7 +81,8 @@ Supported in the main document story:
 * paragraphs and tables, including nested tables;
 * transparent containers: block and inline content controls (``w:sdt``),
   ``w:customXml``, ``w:smartTag``, ``w:hyperlink``, ``w:fldSimple``,
-  ``w:dir``/``w:bdo``;
+  ``w:dir``/``w:bdo``, and ruby base text (``w:ruby``; the phonetic
+  annotation is not extracted);
 * complex fields: code regions are suppressed, results are output, nesting and
   cross-paragraph fields are supported, and unbalanced fields are reported as
   ``unbalanced_field``.
@@ -90,6 +91,8 @@ Not extracted (declared limitations):
 
 * text boxes (including ``mc:AlternateContent`` and VML pictures) and
   ``w:altChunk``; non-empty text boxes are reported as ``skipped_content``;
+* math (``m:oMath``/``m:oMathPara``); non-empty math is reported as
+  ``skipped_content``;
 * headers, footers, footnotes, endnotes, and comments (other stories);
 * automatic numbering labels such as "1." (not XML text).
 

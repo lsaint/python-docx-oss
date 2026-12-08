@@ -5,7 +5,7 @@ from __future__ import annotations
 from docx import RevisionView
 from docx.extraction import DocumentContent, ParagraphContent, TableContent
 
-from .helpers import DEL_MARK, open_body, para, run, tbl, tc, tr
+from .helpers import DEL_MARK, dele, open_body, para, run, tbl, tc, tr
 
 
 def first_table(content: DocumentContent) -> TableContent:
@@ -90,6 +90,28 @@ class DescribeGrid:
         table = first_table(content)
         assert table.column_count == 2
         assert [f.code for f in content.findings] == ["table_grid_mismatch"]
+
+
+class DescribeRevisionWrappedCells:
+    def it_excludes_dead_wrapped_cells_from_row_width_and_offsets(self):
+        row = tr(dele(tc(para(run("gone")))), tc(para(run("kept"))))
+        doc = open_body(tbl(row, cols=1))
+        current = doc.extract_content()
+        table = first_table(current)
+        assert current.to_text() == "kept"
+        assert current.findings == ()
+        assert table.column_count == 1
+        assert table.grid()[0][0] is table.rows[0].cells[0]
+        original = doc.extract_content(view=RevisionView.ORIGINAL)
+        assert original.to_text() == "gone\tkept"
+        assert [f.code for f in original.findings] == ["table_grid_mismatch"]
+
+    def it_does_not_report_grid_mismatch_for_filtered_tables(self):
+        wide = tbl(tr(tc(para(run("a")), span=2)), cols=1)
+        doc = open_body(dele(wide))
+        assert doc.extract_content().findings == ()
+        original = doc.extract_content(view=RevisionView.ORIGINAL)
+        assert [f.code for f in original.findings] == ["table_grid_mismatch"]
 
 
 class DescribeVerticalMergeRebuilding:
