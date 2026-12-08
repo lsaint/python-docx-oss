@@ -5,7 +5,7 @@ from __future__ import annotations
 from docx import RevisionView
 from docx.extraction import ParagraphContent
 
-from .helpers import M, MC, ins, open_body, para, run
+from .helpers import MC, M, ins, open_body, para, run
 
 
 class DescribeParagraphText:
@@ -96,7 +96,7 @@ class DescribeMathAndRuby:
             + run("漢")
             + "</w:rubyBase></w:ruby>"
         )
-        content = open_body(para(ruby)).extract_content()
+        content = open_body(para(f"<w:r>{ruby}</w:r>")).extract_content()
         assert content.to_text() == "漢"
         assert content.findings == ()
 

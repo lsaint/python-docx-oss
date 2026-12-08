@@ -243,11 +243,6 @@ class _Walker:
                 content = child.find(_W_SDTCNTNT)
                 if content is not None:
                     self._walk_inline(content, alive, parts)
-            elif tag == _W_RUBY:
-                # -- base text is content; the phonetic annotation (w:rt) is not --
-                base = child.find(_W_RUBYBASE)
-                if base is not None:
-                    self._walk_inline(base, alive, parts)
             elif tag in _INLINE_CONTAINERS:
                 self._walk_inline(child, alive, parts)
             elif tag in rev.CONTENT_REVISION_TAGS:
@@ -281,6 +276,11 @@ class _Walker:
                     parts.append(str(child))
             elif tag in _IGNORED_CHAR_TAGS:
                 continue
+            elif tag == _W_RUBY:
+                # -- base text is content; the phonetic annotation (w:rt) is not --
+                base = child.find(_W_RUBYBASE)
+                if base is not None:
+                    self._walk_inline(base, alive, parts)
             elif tag in _GRAPHICS_TAGS:
                 self._check_graphics(child, alive)
             elif tag in _RUN_SILENT_TAGS:
