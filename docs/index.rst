@@ -26,6 +26,7 @@ supports capabilities needed by more demanding document workflows:
 * explicit package-level sanitization of metadata, comments, web extensions,
   and formatting revision history;
 * read-only package inspection and streaming story scanning;
+* read-only text and table extraction under accepted/rejected revision views;
 * configurable package-content fingerprints with structural whitespace normalization; and
 * transactional empty Custom XML repair and hyperlink normalization.
 
@@ -93,6 +94,7 @@ User Guide
    user/documents
    user/tables
    user/text
+   user/extraction
    user/sections
    user/hdrftr
    user/api-concepts
@@ -118,6 +120,7 @@ API Documentation
    api/settings
    api/style
    api/text
+   api/extraction
    api/table
    api/section
    api/comments

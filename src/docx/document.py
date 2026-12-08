@@ -12,6 +12,7 @@ from docx.api import Document as open_document
 from docx.blkcntnr import BlockItemContainer
 from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_BREAK
+from docx.extraction import DocumentContent, RevisionView, extract_document_content
 from docx.sanitize import SanitizationReport, sanitize_document
 from docx.section import Section, Sections
 from docx.shared import ElementProxy, Emu, Inches, Length
@@ -196,6 +197,16 @@ class Document(ElementProxy):
     def custom_properties(self) -> CustomProperties:
         """A |CustomProperties| object providing custom properties of document."""
         return self._part.custom_properties
+
+    def extract_content(self, *, view: RevisionView = RevisionView.CURRENT) -> DocumentContent:
+        """Return a frozen snapshot of main-story paragraphs and tables under `view`.
+
+        Unlike :attr:`Paragraph.text`, this reads text inside revision marks,
+        content controls, and other transparent containers, and interprets
+        fields. The document is never modified. Use
+        :meth:`DocumentContent.to_text` for plain-text serialization.
+        """
+        return extract_document_content(self._element, str(self._part.partname), view)
 
     @property
     def inline_shapes(self):

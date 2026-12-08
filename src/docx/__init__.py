@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Type
 
 from docx.api import Document
+from docx.extraction import RevisionView, TextFormat
 from docx.inspection import FingerprintItem, FingerprintPolicy, fingerprint, inspect, serialize_xml
 from docx.transforms import RepairPolicy, normalize, repair
 
@@ -23,6 +24,8 @@ __all__ = [
     "FingerprintItem",
     "FingerprintPolicy",
     "RepairPolicy",
+    "RevisionView",
+    "TextFormat",
     "fingerprint",
     "inspect",
     "normalize",
