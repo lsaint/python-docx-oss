@@ -65,7 +65,7 @@ class TableContent:
     def grid(self) -> tuple[tuple[CellContent | None, ...], ...]:
         """Return a `len(rows)` x `column_count` rectangular matrix.
 
-        Horizontally merged positions all reference the same |CellContent|
+        Horizontally merged positions all reference the same :class:`CellContent`
         object; vertically merged positions reference the chain origin
         (`restart`) object. `grid_before`/`grid_after` and trailing pad
         positions are |None|. Callers deduplicate by object identity (`is`).
