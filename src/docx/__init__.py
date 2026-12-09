@@ -16,7 +16,7 @@ from docx.transforms import RepairPolicy, normalize, repair
 if TYPE_CHECKING:
     from docx.opc.part import Part
 
-__version__ = "0.5.4"
+__version__ = "0.6.0"
 
 
 __all__ = [

@@ -1,5 +1,20 @@
 ## Release History
 
+**0.6.0 (2026-12-09)**
+
+- Added `Document.extract_content()` for read-only text and table extraction
+  from the main document story under `RevisionView.CURRENT` or
+  `RevisionView.ORIGINAL`, returning a frozen `DocumentContent` snapshot with
+  `ParagraphContent`, `TableContent`, `RowContent`, and `CellContent`.
+- Added `DocumentContent.to_text()` with `TextFormat` supporting `physical` and
+  `grid` table layouts, plus `TableContent.grid()` for rectangular merged-cell
+  resolution.
+- Supported transparent containers (`w:sdt`, `w:customXml`, `w:smartTag`,
+  `w:hyperlink`, `w:fldSimple`, `w:dir`/`w:bdo`, `w:ruby` base text), complex
+  fields, revision paragraph/row merging, and structured extraction `findings`
+  (`skipped_content`, `unbalanced_field`, `unsupported_revision_structure`,
+  `table_grid_mismatch`, `orphan_vertical_merge`, `merged_cell_content_hidden`).
+
 **0.5.4 (2026-12-03)**
 
 - Added `RepairPolicy(custom_xml="remove_broken")` to remove malformed or
