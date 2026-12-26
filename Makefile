@@ -38,7 +38,7 @@ coverage:
 	uv run pytest --cov-report term-missing --cov=docx tests/
 
 docs:
-	$(MAKE) -C docs html SPHINXBUILD="uv run sphinx-build"
+	$(MAKE) -C docs html SPHINXBUILD="uv run --with sphinx --with sphinx-book-theme sphinx-build"
 
 install:
 	pip install -Ue .
